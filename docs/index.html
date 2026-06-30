@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RadioML Modulation Classifier</title>
+  <meta name="description" content="Classify IQ radio signals into 24 modulation schemes using a trained CNN model." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --surface: #141b2d;
+      --surface2: #1c2640;
+      --text: #e8edf7;
+      --muted: #9aa8c7;
+      --accent: #5b8cff;
+      --accent2: #7c5cff;
+      --success: #3dd68c;
+      --border: rgba(255, 255, 255, 0.08);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Inter, system-ui, sans-serif;
+      background: radial-gradient(circle at top, #162040 0%, var(--bg) 45%);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    header { text-align: center; margin-bottom: 2.5rem; }
+    .badge {
+      display: inline-block;
+      padding: 0.35rem 0.75rem;
+      border-radius: 999px;
+      background: rgba(91, 140, 255, 0.15);
+      color: #b9ccff;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+    }
+    h1 {
+      font-size: clamp(2rem, 5vw, 3rem);
+      line-height: 1.15;
+      margin-bottom: 0.75rem;
+    }
+    .subtitle {
+      color: var(--muted);
+      max-width: 680px;
+      margin: 0 auto 1.5rem;
+      font-size: 1.05rem;
+    }
+    .actions {
+      display: flex;
+      gap: 0.75rem;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.75rem 1.1rem;
+      border-radius: 10px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.95rem;
+      border: 1px solid transparent;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: white;
+    }
+    .btn-secondary {
+      background: var(--surface2);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+    .card {
+      background: rgba(20, 27, 45, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.25rem;
+      backdrop-filter: blur(8px);
+    }
+    .card h2 {
+      font-size: 1rem;
+      margin-bottom: 0.35rem;
+    }
+    .card p { color: var(--muted); font-size: 0.92rem; margin-bottom: 0.75rem; }
+    .metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin: 1.5rem 0;
+    }
+    .metric {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.25rem;
+      text-align: center;
+    }
+    .metric-label { color: var(--muted); font-size: 0.85rem; margin-bottom: 0.35rem; }
+    .metric-value { font-size: 1.75rem; font-weight: 700; }
+    .metric-value.accent { color: var(--success); }
+    .progress {
+      height: 10px;
+      background: var(--surface2);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 0.5rem 0 1.5rem;
+    }
+    .progress > span {
+      display: block;
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--success));
+      border-radius: 999px;
+      width: 0%;
+      transition: width 0.8s ease;
+    }
+    canvas { width: 100% !important; max-height: 280px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+    th, td {
+      padding: 0.65rem 0.5rem;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    footer {
+      margin-top: 2.5rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    code {
+      background: var(--surface2);
+      padding: 0.15rem 0.4rem;
+      border-radius: 6px;
+      font-size: 0.85em;
+    }
+    .loading { color: var(--muted); text-align: center; padding: 2rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="badge">📡 RadioML 2018 · 24 classes</div>
+      <h1>Modulation Classifier</h1>
+      <p class="subtitle">
+        Upload IQ signal samples and predict modulation schemes with a pre-trained
+        convolutional neural network. This page shows a live demo using the bundled sample signal.
+      </p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/vihaannarkhede29/radioml-modulation-classifier">View on GitHub</a>
+        <a class="btn btn-secondary" href="https://github.com/vihaannarkhede29/radioml-modulation-classifier#run-locally">Run full app locally</a>
+      </div>
+    </header>
+
+    <div id="demo-root" class="loading">Loading demo sample…</div>
+
+    <footer>
+      Built with TensorFlow &amp; Streamlit ·
+      <a href="https://github.com/vihaannarkhede29/radioml-modulation-classifier" style="color:#b9ccff">Source code</a>
+    </footer>
+  </div>
+
+  <script>
+    const chartDefaults = {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: "#c8d4ef" } } },
+      scales: {
+        x: { ticks: { color: "#9aa8c7" }, grid: { color: "rgba(255,255,255,0.06)" } },
+        y: { ticks: { color: "#9aa8c7" }, grid: { color: "rgba(255,255,255,0.06)" } },
+      },
+    };
+
+    function topFive(probabilities) {
+      return Object.entries(probabilities)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5);
+    }
+
+    async function init() {
+      const root = document.getElementById("demo-root");
+      const res = await fetch("./demo_data.json");
+      const data = await res.json();
+      const confPct = (data.confidence * 100).toFixed(1);
+
+      root.innerHTML = `
+        <div class="metrics">
+          <div class="metric">
+            <div class="metric-label">Predicted modulation</div>
+            <div class="metric-value">${data.prediction}</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Confidence</div>
+            <div class="metric-value accent">${confPct}%</div>
+          </div>
+        </div>
+        <div class="progress"><span id="conf-bar"></span></div>
+
+        <div class="grid">
+          <div class="card">
+            <h2>IQ waveform</h2>
+            <p>I and Q components over 1024 time steps</p>
+            <canvas id="wave-chart"></canvas>
+          </div>
+          <div class="card">
+            <h2>Constellation</h2>
+            <p>I vs Q scatter — each point is one time step</p>
+            <canvas id="const-chart"></canvas>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:1rem">
+          <h2>Probability distribution</h2>
+          <p>Model output across all 24 RadioML modulation classes</p>
+          <canvas id="prob-chart"></canvas>
+        </div>
+
+        <div class="card" style="margin-top:1rem">
+          <h2>Top 5 predictions</h2>
+          <table>
+            <thead><tr><th>Modulation</th><th>Confidence</th></tr></thead>
+            <tbody id="top5"></tbody>
+          </table>
+        </div>
+      `;
+
+      document.getElementById("conf-bar").style.width = confPct + "%";
+
+      const t = data.signal.i.map((_, i) => i);
+      new Chart(document.getElementById("wave-chart"), {
+        type: "line",
+        data: {
+          labels: t,
+          datasets: [
+            { label: "I (in-phase)", data: data.signal.i, borderColor: "#5b8cff", borderWidth: 1.5, pointRadius: 0 },
+            { label: "Q (quadrature)", data: data.signal.q, borderColor: "#7c5cff", borderWidth: 1.5, pointRadius: 0 },
+          ],
+        },
+        options: { ...chartDefaults, scales: { ...chartDefaults.scales, x: { ...chartDefaults.scales.x, display: false } } },
+      });
+
+      new Chart(document.getElementById("const-chart"), {
+        type: "scatter",
+        data: {
+          datasets: [{
+            label: "IQ points",
+            data: data.signal.i.map((v, i) => ({ x: v, y: data.signal.q[i] })),
+            backgroundColor: "rgba(91, 140, 255, 0.55)",
+            pointRadius: 2,
+          }],
+        },
+        options: {
+          ...chartDefaults,
+          scales: {
+            x: { ...chartDefaults.scales.x, title: { display: true, text: "I", color: "#9aa8c7" } },
+            y: { ...chartDefaults.scales.y, title: { display: true, text: "Q", color: "#9aa8c7" } },
+          },
+        },
+      });
+
+      const sorted = Object.entries(data.probabilities).sort((a, b) => b[1] - a[1]);
+      new Chart(document.getElementById("prob-chart"), {
+        type: "bar",
+        data: {
+          labels: sorted.map(([k]) => k),
+          datasets: [{ label: "Probability", data: sorted.map(([, v]) => v), backgroundColor: "#5b8cff" }],
+        },
+        options: {
+          ...chartDefaults,
+          indexAxis: "y",
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ...chartDefaults.scales.x, max: 1 },
+            y: { ...chartDefaults.scales.y, ticks: { color: "#9aa8c7", autoSkip: false, font: { size: 10 } } },
+          },
+        },
+      });
+
+      document.getElementById("top5").innerHTML = topFive(data.probabilities)
+        .map(([name, p]) => `<tr><td>${name}</td><td>${(p * 100).toFixed(2)}%</td></tr>`)
+        .join("");
+    }
+
+    init().catch(() => {
+      document.getElementById("demo-root").innerHTML =
+        "<p class='loading'>Could not load demo data.</p>";
+    });
+  </script>
+</body>
+</html>
